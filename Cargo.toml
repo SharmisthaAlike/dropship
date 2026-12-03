@@ -2,19 +2,32 @@
 name = "dropship"
 version = "0.1.0"
 edition = "2021"
-description = "Peer-to-peer file transfer over asynchronous TCP"
+description = "Peer-to-peer file transfer over asynchronous TCP with encryption, resume, parallelism, and LAN discovery"
 license = "MIT"
 repository = "https://github.com/sharmisthaa/dropship"
 
 [dependencies]
 anyhow = "1"
+chacha20poly1305 = "0.10"
 clap = { version = "4", features = ["derive"] }
-sha2 = "0.10"
+dirs = "5"
+hex = "0.4"
+hkdf = "0.12"
+hostname = "0.4"
+rand = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "io-util"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full", "test-util"] }
+
+[[bench]]
+name = "transfer"
+harness = false

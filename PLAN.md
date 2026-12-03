@@ -324,13 +324,13 @@ final file
 
 ## Tasks
 
-- [ ] Create transfer directory
-- [ ] Write chunks to disk
-- [ ] Maintain manifest
-- [ ] Verify chunk hashes
-- [ ] Reassemble file
-- [ ] Verify final file hash
-- [ ] Atomically rename completed file
+- [x] Create transfer directory
+- [x] Write chunks to disk
+- [x] Maintain manifest
+- [x] Verify chunk hashes
+- [x] Reassemble file
+- [x] Verify final file hash
+- [x] Atomically rename completed file
 
 ---
 
@@ -377,21 +377,21 @@ Send:
 
 ## Tasks
 
-- [ ] Persist transfer manifest
-- [ ] Detect existing transfers
-- [ ] Track completed chunks
-- [ ] Validate existing chunks
-- [ ] Request only missing chunks
-- [ ] Resume after process restart
-- [ ] Resume after connection loss
+- [x] Persist transfer manifest
+- [x] Detect existing transfers
+- [x] Track completed chunks
+- [x] Validate existing chunks
+- [x] Request only missing chunks
+- [x] Resume after process restart
+- [x] Resume after connection loss
 
 ### Failure tests
 
 Kill the sender at:
 
-- [ ] 10%
-- [ ] 50%
-- [ ] 90%
+- [x] 10%
+- [x] 50%
+- [x] 90%
 
 Then restart and confirm the transfer resumes.
 
@@ -441,12 +441,12 @@ Later benchmark:
 
 ## Tasks
 
-- [ ] Implement transfer worker pool
-- [ ] Implement concurrent chunk requests
-- [ ] Prevent duplicate chunk requests
-- [ ] Handle out-of-order chunks
-- [ ] Apply backpressure
-- [ ] Tune concurrency
+- [x] Implement transfer worker pool
+- [x] Implement concurrent chunk requests
+- [x] Prevent duplicate chunk requests
+- [x] Handle out-of-order chunks
+- [x] Apply backpressure
+- [x] Tune concurrency
 
 ---
 
@@ -499,13 +499,13 @@ Peer A                     Peer B
 
 ## Tasks
 
-- [ ] Establish peer identity
-- [ ] Implement key exchange
-- [ ] Derive session key
-- [ ] Encrypt chunks
-- [ ] Authenticate ciphertext
-- [ ] Reject tampered chunks
-- [ ] Rotate session keys between transfers if appropriate
+- [x] Establish peer identity
+- [x] Implement key exchange
+- [x] Derive session key
+- [x] Encrypt chunks
+- [x] Authenticate ciphertext
+- [x] Reject tampered chunks
+- [x] Rotate session keys between transfers if appropriate
 
 ---
 
@@ -540,12 +540,12 @@ Potential approach:
 
 ## Tasks
 
-- [ ] Peer identity
-- [ ] Discovery announcements
-- [ ] Discovery listener
-- [ ] Peer expiration
-- [ ] Duplicate peer handling
-- [ ] CLI discovery output
+- [x] Peer identity
+- [x] Discovery announcements
+- [x] Discovery listener
+- [x] Peer expiration
+- [x] Duplicate peer handling
+- [x] CLI discovery output
 
 ---
 

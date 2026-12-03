@@ -1,6 +1,6 @@
 # DropShip
 
-Rust-based peer-to-peer file transfer system.
+Rust-based peer-to-peer file transfer system with end-to-end authenticated encryption, parallel chunking, resumable transfers, connection recovery, multi-peer downloads, and LAN peer discovery.
 
 ## Requirements
 
@@ -34,40 +34,71 @@ Build the project and run its tests:
 
 ```bash
 cargo build
-cargo test --all-features
+cargo test --all-targets
 ```
 
-## Run The TCP Handshake Demo
+## Usage
 
-Start a receiver in one terminal:
+### 1. Listen & Discover Peers
+
+Start a receiver in one terminal (announces on LAN via UDP discovery by default):
 
 ```bash
-cargo run -- listen --port 7878
+cargo run -- listen --port 7878 --output-dir ./downloads
 ```
 
-Then connect from a second terminal:
+Discover peers on the local network:
 
 ```bash
-printf 'hello' > hello.txt
-cargo run -- send ./hello.txt 127.0.0.1:7878
+cargo run -- discover
 ```
 
-The receiver listens on all interfaces at the selected port. The sender connects
-to the address, sends a framed `HELLO` protocol message, and waits for the
-receiver response. Press `Ctrl-C` to stop the listener.
+### 2. Send a File
 
-To see the available commands and options:
+Send a file to an explicit `host:port` or a discovered peer name/ID:
 
 ```bash
-cargo run -- --help
-cargo run -- listen --help
-cargo run -- send --help
+cargo run -- send ./movie.mp4 127.0.0.1:7878 --workers 4
+cargo run -- send ./movie.mp4 MacBook-Air
 ```
 
-## Current Scope
+If a transfer is interrupted, re-running `send` automatically resumes from the verified chunks persisted in `~/.dropship/transfers/<transfer-id>/`.
 
-The current implementation provides asynchronous TCP connections, structured
-logging, length-prefixed JSON protocol messages, and streaming file chunking with
-SHA-256 hashes. The `send` path currently performs the initial handshake only;
-file transfer, resumable storage, encryption, peer discovery, and parallel
-transfers remain tracked in `PLAN.md`.
+### 3. Multi-Peer Pull (`receive`)
+
+Peers can seed local files via `--share`:
+
+```bash
+cargo run -- listen --port 7871 --share ./movie.mp4
+cargo run -- listen --port 7872 --share ./movie.mp4
+```
+
+Then pull chunks concurrently across multiple peers:
+
+```bash
+cargo run -- receive <transfer-id> 127.0.0.1:7871 127.0.0.1:7872 --output-dir ./downloads
+```
+
+### 4. Status & Benchmarks
+
+Check active, paused, and completed transfers:
+
+```bash
+cargo run -- status
+```
+
+Run the transfer throughput, latency, memory, and worker-scaling benchmark:
+
+```bash
+cargo run --release -- benchmark --size-mb 16
+# or:
+cargo bench --bench transfer
+```
+
+## Implemented Scope
+
+- **Protocol & Framing (`src/protocol/`)**: Length-prefixed JSON control frames + compact binary `ChunkData` framing, protocol version negotiation, strict metadata & filename sanitization (path traversal and overwrite protection).
+- **Cryptography (`src/crypto/`)**: Persistent peer identity, ephemeral X25519 key exchange per session, HKDF-SHA256 directional key derivation, and ChaCha20-Poly1305 AEAD encryption with monotonic sequence nonces.
+- **Chunking, Resume & Parallelism (`src/transfer/`)**: Streaming SHA-256 chunking (`1 MiB` default), atomic chunk & manifest persistence in `~/.dropship/transfers/<transfer-id>/`, corruption detection on resume, concurrent worker pools, multi-peer chunk scheduling, and real-time progress UX.
+- **Networking & Discovery (`src/network/`)**: Connection/IO timeouts, exponential backoff retry & recovery, and UDP LAN peer discovery with TTL expiration and deduplication.
+- **Desktop Frontend (Future)**: Tracked in `PLAN.md` Section 19; the core `TransferManager` API in `src/transfer/mod.rs` is decoupled from the CLI for future Tauri integration.
