@@ -92,9 +92,7 @@ pub enum Command {
     },
 
     /// Show status of active, paused, and completed transfers.
-    Status {
-        transfer_id: Option<String>,
-    },
+    Status { transfer_id: Option<String> },
 
     /// Run throughput, latency, memory, and concurrency benchmarks (1..16 workers).
     Benchmark {

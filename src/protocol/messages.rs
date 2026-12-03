@@ -202,9 +202,7 @@ pub fn sanitize_filename(raw: &str) -> Result<String> {
         (Some(Component::Normal(name)), None) => {
             let s = name.to_string_lossy();
             if s == "." || s == ".." || s.is_empty() {
-                return Err(DropshipError::Security(format!(
-                    "unsafe filename: {raw:?}"
-                )));
+                return Err(DropshipError::Security(format!("unsafe filename: {raw:?}")));
             }
             Ok(s.into_owned())
         }
@@ -251,7 +249,10 @@ mod tests {
     #[test]
     fn accepts_unicode_and_normal_filenames() {
         assert_eq!(sanitize_filename("hello.txt").unwrap(), "hello.txt");
-        assert_eq!(sanitize_filename("résumé-日本語.pdf").unwrap(), "résumé-日本語.pdf");
+        assert_eq!(
+            sanitize_filename("résumé-日本語.pdf").unwrap(),
+            "résumé-日本語.pdf"
+        );
     }
 
     #[test]

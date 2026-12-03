@@ -56,7 +56,10 @@ async fn main() -> Result<()> {
             println!("Saving incoming files to {}", output_dir.display());
             for path in &share {
                 let info = build_file_info(path, DEFAULT_CHUNK_SIZE).await?;
-                println!("Sharing {} -> transfer-id: {}", info.filename, info.transfer_id);
+                println!(
+                    "Sharing {} -> transfer-id: {}",
+                    info.filename, info.transfer_id
+                );
             }
 
             let mut rx = manager.subscribe();
@@ -84,19 +87,17 @@ async fn main() -> Result<()> {
                             );
                         }
                         TransferEvent::TransferCompleted {
-                            output_path,
+                            output_path: Some(p),
                             elapsed_secs,
                             avg_speed_bytes_per_sec,
                             ..
                         } => {
-                            if let Some(p) = output_path {
-                                println!(
-                                    "Completed -> {} in {:.2}s ({})",
-                                    p.display(),
-                                    elapsed_secs,
-                                    format_speed(avg_speed_bytes_per_sec)
-                                );
-                            }
+                            println!(
+                                "Completed -> {} in {:.2}s ({})",
+                                p.display(),
+                                elapsed_secs,
+                                format_speed(avg_speed_bytes_per_sec)
+                            );
                         }
                         TransferEvent::TransferFailed { transfer_id, error } => {
                             eprintln!("Transfer {transfer_id} failed: {error}");
@@ -156,31 +157,29 @@ async fn main() -> Result<()> {
                             completed_chunks,
                             total_chunks,
                             active_peers,
-                        } => {
-                            if last_draw.elapsed() >= Duration::from_millis(100)
-                                || completed_chunks == total_chunks
-                            {
-                                last_draw = Instant::now();
-                                let snap = ProgressSnapshot {
-                                    transfer_id,
-                                    filename,
-                                    bytes_transferred,
-                                    total_bytes,
-                                    completed_chunks,
-                                    total_chunks,
-                                    speed_bytes_per_sec,
-                                    eta_seconds,
-                                    active_peers,
-                                    percent: if total_bytes == 0 {
-                                        100.0
-                                    } else {
-                                        (bytes_transferred as f64 / total_bytes as f64) * 100.0
-                                    },
-                                };
-                                print!("\r{}", format_progress_summary("Sending", &snap));
-                                println!();
-                                let _ = std::io::stdout().flush();
-                            }
+                        } if last_draw.elapsed() >= Duration::from_millis(100)
+                            || completed_chunks == total_chunks =>
+                        {
+                            last_draw = Instant::now();
+                            let snap = ProgressSnapshot {
+                                transfer_id,
+                                filename,
+                                bytes_transferred,
+                                total_bytes,
+                                completed_chunks,
+                                total_chunks,
+                                speed_bytes_per_sec,
+                                eta_seconds,
+                                active_peers,
+                                percent: if total_bytes == 0 {
+                                    100.0
+                                } else {
+                                    (bytes_transferred as f64 / total_bytes as f64) * 100.0
+                                },
+                            };
+                            print!("\r{}", format_progress_summary("Sending", &snap));
+                            println!();
+                            let _ = std::io::stdout().flush();
                         }
                         _ => {}
                     }

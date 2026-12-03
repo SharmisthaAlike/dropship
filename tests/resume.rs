@@ -68,7 +68,8 @@ async fn run_interrupt_and_resume_at_fraction(fraction: f64) {
     let target_stop = ((total_chunks as f64) * fraction).ceil() as u64;
     let src_clone = src_path.clone();
     let addr_clone = addr.clone();
-    let mut send_handle = tokio::spawn(async move { send_mgr_1.send(&src_clone, &addr_clone).await });
+    let mut send_handle =
+        tokio::spawn(async move { send_mgr_1.send(&src_clone, &addr_clone).await });
 
     // Wait until receiver persists `target_stop` chunks, then abort the sender task (simulating kill)
     let reached;
@@ -169,9 +170,12 @@ async fn detects_corrupt_deleted_chunks_and_modified_manifest_on_resume() {
     save_manifest(&recv_state, &manifest).await.unwrap();
 
     // Corrupt chunk 1 and delete chunk 2
-    tokio::fs::write(chunk_path(&recv_state, &info.transfer_id, 1).unwrap(), vec![0xff; chunk_size])
-        .await
-        .unwrap();
+    tokio::fs::write(
+        chunk_path(&recv_state, &info.transfer_id, 1).unwrap(),
+        vec![0xff; chunk_size],
+    )
+    .await
+    .unwrap();
     tokio::fs::remove_file(chunk_path(&recv_state, &info.transfer_id, 2).unwrap())
         .await
         .unwrap();

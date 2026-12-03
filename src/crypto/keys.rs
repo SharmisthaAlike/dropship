@@ -192,7 +192,9 @@ mod tests {
     #[test]
     fn rejects_all_zero_low_order_public_key() {
         let alice = EphemeralKeyPair::generate();
-        let err = alice.derive_session_keys([0u8; 32], true, b"ctx").unwrap_err();
+        let err = alice
+            .derive_session_keys([0u8; 32], true, b"ctx")
+            .unwrap_err();
         assert!(err.to_string().contains("all-zero"));
     }
 }

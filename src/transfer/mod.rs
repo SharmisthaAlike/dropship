@@ -105,14 +105,17 @@ impl TransferManager {
             state_dir: self.config.state_dir.clone(),
         };
 
-        send_file(path, &address, &self.identity, &send_cfg, Some(&self.events)).await
+        send_file(
+            path,
+            &address,
+            &self.identity,
+            &send_cfg,
+            Some(&self.events),
+        )
+        .await
     }
 
-    pub async fn receive(
-        &self,
-        transfer_id: &str,
-        peers: &[String],
-    ) -> Result<ReceiveSummary> {
+    pub async fn receive(&self, transfer_id: &str, peers: &[String]) -> Result<ReceiveSummary> {
         let mut resolved = Vec::with_capacity(peers.len());
         for p in peers {
             let addr = resolve_peer_address(

@@ -70,7 +70,7 @@ async fn transfers_tiny_empty_binary_large_and_unicode_files() {
     transfer_roundtrip("hello.txt", b"hello dropship!", 1024, 4).await;
 
     // Binary multi-chunk out-of-order stress
-    let binary: Vec<u8> = (0..150_000).map(|i| (i * 17 ^ (i >> 3)) as u8).collect();
+    let binary: Vec<u8> = (0..150_000).map(|i| ((i * 17) ^ (i >> 3)) as u8).collect();
     transfer_roundtrip("binary.dat", &binary, 8192, 8).await;
 
     // Larger multi-megabyte streaming transfer (6 MiB across 24 chunks)
@@ -129,7 +129,12 @@ async fn refuses_to_overwrite_existing_file_without_overwrite_flag() {
     let h = tokio::spawn(async move { recv_mgr.listen_on(listener, vec![], rx_shut).await });
 
     let err = send_mgr.send(&src_path, &addr).await.unwrap_err();
-    assert!(matches!(err, DropshipError::Security(_) | DropshipError::RemoteTransfer { .. } | DropshipError::ConnectionFailed { .. }));
+    assert!(matches!(
+        err,
+        DropshipError::Security(_)
+            | DropshipError::RemoteTransfer { .. }
+            | DropshipError::ConnectionFailed { .. }
+    ));
 
     // Existing file must remain untouched
     assert_eq!(
@@ -211,7 +216,9 @@ async fn multi_peer_parallel_download_from_three_peers() {
 async fn lan_discovery_finds_peer_and_transfers_by_name() {
     let tmp = tempdir().unwrap();
     let src_path = tmp.path().join("discovered.txt");
-    tokio::fs::write(&src_path, b"found via udp discovery!").await.unwrap();
+    tokio::fs::write(&src_path, b"found via udp discovery!")
+        .await
+        .unwrap();
 
     // Allocate an ephemeral UDP port for isolated discovery testing
     let probe_udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -264,13 +271,12 @@ async fn lan_discovery_finds_peer_and_transfers_by_name() {
     );
 
     // Transfer directly by peer name instead of IP:port!
-    let summary = send_mgr
-        .send(&src_path, "macbook-test-peer")
-        .await
-        .unwrap();
+    let summary = send_mgr.send(&src_path, "macbook-test-peer").await.unwrap();
     assert_eq!(summary.filename, "discovered.txt");
     assert_eq!(
-        tokio::fs::read(recv_dir.join("discovered.txt")).await.unwrap(),
+        tokio::fs::read(recv_dir.join("discovered.txt"))
+            .await
+            .unwrap(),
         b"found via udp discovery!"
     );
 

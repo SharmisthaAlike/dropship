@@ -9,7 +9,9 @@ use tracing::{info, warn};
 
 use crate::crypto::PeerIdentity;
 use crate::error::{DropshipError, Result};
-use crate::network::{run_announcer, EncryptedReader, EncryptedWriter, PeerConnection, RetryPolicy};
+use crate::network::{
+    run_announcer, EncryptedReader, EncryptedWriter, PeerConnection, RetryPolicy,
+};
 use crate::protocol::{
     ChunkAck, ChunkData, ChunkRequest, FileInfo, Message, PullRequest, ResumeState,
     TransferComplete, TransferError,
@@ -55,6 +57,18 @@ pub struct ReceiveSummary {
     pub avg_speed_bytes_per_sec: f64,
 }
 
+type TransferLockMap = Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>;
+
+struct PullWorkerContext {
+    info: FileInfo,
+    scheduler: Arc<Mutex<ChunkScheduler>>,
+    manifest: Arc<Mutex<TransferManifest>>,
+    tracker: Arc<Mutex<ProgressTracker>>,
+    state_dir: PathBuf,
+    workers: usize,
+    events: Option<EventSender>,
+}
+
 /// Runs the listener loop, accepting encrypted peer connections for both incoming file
 /// pushes (`dropship send`) and outgoing pull/multi-peer chunk serving (`dropship receive`).
 pub async fn run_listener(
@@ -78,8 +92,7 @@ pub async fn run_listener(
         );
     }
     let shared = Arc::new(RwLock::new(shared_map));
-    let active_transfers: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>> =
-        Arc::new(Mutex::new(HashMap::new()));
+    let active_transfers: TransferLockMap = Arc::new(Mutex::new(HashMap::new()));
 
     let (ann_tx, ann_rx) = watch::channel(false);
     if config.enable_discovery {
@@ -141,7 +154,7 @@ async fn handle_incoming_connection(
     identity: &PeerIdentity,
     config: &ListenConfig,
     shared: &Arc<RwLock<HashMap<String, SharedEntry>>>,
-    transfer_locks: &Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
+    transfer_locks: &TransferLockMap,
     events: Option<&EventSender>,
 ) -> Result<()> {
     let mut conn = PeerConnection::accept(stream, identity, config.io_timeout).await?;
@@ -198,7 +211,10 @@ async fn handle_incoming_connection(
                         .write_message(&Message::TransferError(TransferError {
                             transfer_id: req.transfer_id.clone(),
                             code: "TRANSFER_NOT_FOUND".to_owned(),
-                            message: format!("transfer {} is not shared by this peer", req.transfer_id),
+                            message: format!(
+                                "transfer {} is not shared by this peer",
+                                req.transfer_id
+                            ),
                         }))
                         .await?;
                 }
@@ -238,7 +254,8 @@ async fn receive_push_session(
         return Err(DropshipError::Security(msg));
     }
 
-    let mut manifest = prepare_receive_manifest(&info, &config.state_dir, &config.output_dir).await?;
+    let mut manifest =
+        prepare_receive_manifest(&info, &config.state_dir, &config.output_dir).await?;
     let resumed_chunks = manifest.completed_chunks.len() as u64;
     let existing: Vec<u64> = manifest.completed_chunks.iter().copied().collect();
 
@@ -375,7 +392,10 @@ async fn receive_push_session(
                     manifest.touch();
 
                     // Persist every chunk for small/medium transfers, or every 4 chunks + completion for huge ones
-                    if info.total_chunks <= 256 || manifest.completed_chunks.len() % 4 == 0 || manifest.is_complete() {
+                    if info.total_chunks <= 256
+                        || manifest.completed_chunks.len() % 4 == 0
+                        || manifest.is_complete()
+                    {
                         save_manifest(&config.state_dir, &manifest).await?;
                     }
 
@@ -508,7 +528,11 @@ struct ChunkScheduler {
 }
 
 impl ChunkScheduler {
-    fn new(missing: Vec<u64>, already_completed: &std::collections::BTreeSet<u64>, total_chunks: u64) -> Self {
+    fn new(
+        missing: Vec<u64>,
+        already_completed: &std::collections::BTreeSet<u64>,
+        total_chunks: u64,
+    ) -> Self {
         Self {
             pending: missing.into_iter().collect(),
             in_flight: HashSet::new(),
@@ -614,8 +638,7 @@ pub async fn receive_from_peers(
     }
 
     let info = first_info.expect("at least one peer connected");
-    let manifest =
-        prepare_receive_manifest(&info, &config.state_dir, &config.output_dir).await?;
+    let manifest = prepare_receive_manifest(&info, &config.state_dir, &config.output_dir).await?;
     let resumed_chunks = manifest.completed_chunks.len() as u64;
     let peer_count = connected.len();
 
@@ -663,31 +686,23 @@ pub async fn receive_from_peers(
         let mut peer_writers: Vec<Arc<Mutex<Option<EncryptedWriter>>>> = Vec::new();
 
         for (_addr, conn, _) in connected {
-            let sched = scheduler.clone();
-            let man = manifest_arc.clone();
-            let trk = tracker.clone();
-            let inf = info.clone();
-            let state_dir = config.state_dir.clone();
-            let workers = config.workers_per_peer.max(1);
-            let ev = events.cloned();
+            let ctx = PullWorkerContext {
+                info: info.clone(),
+                scheduler: scheduler.clone(),
+                manifest: manifest_arc.clone(),
+                tracker: tracker.clone(),
+                state_dir: config.state_dir.clone(),
+                workers: config.workers_per_peer.max(1),
+                events: events.cloned(),
+            };
 
             let writer_slot = Arc::new(Mutex::new(Some(conn.writer)));
             peer_writers.push(writer_slot.clone());
 
-            let handle = tokio::spawn(async move {
-                run_peer_pull_worker(
-                    conn.reader,
-                    writer_slot,
-                    inf,
-                    sched,
-                    man,
-                    trk,
-                    state_dir,
-                    workers,
-                    ev,
-                )
-                .await
-            });
+            let handle =
+                tokio::spawn(
+                    async move { run_peer_pull_worker(conn.reader, writer_slot, ctx).await },
+                );
             peer_handles.push(handle);
         }
 
@@ -705,11 +720,9 @@ pub async fn receive_from_peers(
             m.state = TransferState::Paused;
             m.touch();
             save_manifest(&config.state_dir, &m).await?;
-            return Err(last_err.unwrap_or_else(|| {
-                DropshipError::ConnectionFailed {
-                    attempts: peer_count as u32,
-                    reason: "all peers disconnected before transfer completed".to_owned(),
-                }
+            return Err(last_err.unwrap_or_else(|| DropshipError::ConnectionFailed {
+                attempts: peer_count as u32,
+                reason: "all peers disconnected before transfer completed".to_owned(),
             }));
         }
 
@@ -776,14 +789,17 @@ pub async fn receive_from_peers(
 async fn run_peer_pull_worker(
     mut reader: EncryptedReader,
     writer_slot: Arc<Mutex<Option<EncryptedWriter>>>,
-    info: FileInfo,
-    scheduler: Arc<Mutex<ChunkScheduler>>,
-    manifest: Arc<Mutex<TransferManifest>>,
-    tracker: Arc<Mutex<ProgressTracker>>,
-    state_dir: PathBuf,
-    workers: usize,
-    events: Option<EventSender>,
+    ctx: PullWorkerContext,
 ) -> Result<()> {
+    let PullWorkerContext {
+        info,
+        scheduler,
+        manifest,
+        tracker,
+        state_dir,
+        workers,
+        events,
+    } = ctx;
     let mut local_in_flight: HashSet<u64> = HashSet::new();
 
     // Fill initial pipeline
@@ -821,7 +837,8 @@ async fn run_peer_pull_worker(
 
         match msg {
             Message::ChunkData(chunk) => {
-                if chunk.transfer_id != info.transfer_id || !local_in_flight.remove(&chunk.chunk_id) {
+                if chunk.transfer_id != info.transfer_id || !local_in_flight.remove(&chunk.chunk_id)
+                {
                     requeue_all(&scheduler, &mut local_in_flight).await;
                     return Err(DropshipError::Security(
                         "peer sent unexpected chunk".to_owned(),
@@ -846,8 +863,13 @@ async fn run_peer_pull_worker(
                     )));
                 }
 
-                write_chunk_atomic(&state_dir, &info.transfer_id, chunk.chunk_id, &chunk.payload)
-                    .await?;
+                write_chunk_atomic(
+                    &state_dir,
+                    &info.transfer_id,
+                    chunk.chunk_id,
+                    &chunk.payload,
+                )
+                .await?;
 
                 {
                     let mut m = manifest.lock().await;

@@ -37,7 +37,8 @@ impl TempBenchDir {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let path = std::env::temp_dir().join(format!("dropship-bench-{}-{nanos}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("dropship-bench-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&path)?;
         Ok(Self(path))
     }
@@ -110,7 +111,8 @@ pub async fn run_benchmarks(
         let addr = listener.local_addr()?.to_string();
         let (tx_shut, rx_shut) = watch::channel(false);
 
-        let listen_task = tokio::spawn(async move { recv_mgr.listen_on(listener, vec![], rx_shut).await });
+        let listen_task =
+            tokio::spawn(async move { recv_mgr.listen_on(listener, vec![], rx_shut).await });
 
         let setup_latency_ms = measure_setup_and_rtt(&addr).await.unwrap_or(0.0);
 
@@ -159,7 +161,11 @@ async fn measure_setup_and_rtt(addr: &str) -> Result<f64> {
     Ok(setup_ms)
 }
 
-async fn measure_resume_latency(base: &std::path::Path, src_path: &std::path::Path, chunk_size: usize) -> Result<f64> {
+async fn measure_resume_latency(
+    base: &std::path::Path,
+    src_path: &std::path::Path,
+    chunk_size: usize,
+) -> Result<f64> {
     let info = build_file_info(src_path, chunk_size).await?;
     let resume_dir = base.join("resume-bench");
     let recv_state = resume_dir.join("recv-state");
@@ -173,7 +179,8 @@ async fn measure_resume_latency(base: &std::path::Path, src_path: &std::path::Pa
         let start = (cid * info.chunk_size) as usize;
         let end = ((cid + 1) * info.chunk_size).min(info.file_size) as usize;
         let slice = &data[start..end];
-        crate::transfer::manifest::write_chunk_atomic(&recv_state, &info.transfer_id, cid, slice).await?;
+        crate::transfer::manifest::write_chunk_atomic(&recv_state, &info.transfer_id, cid, slice)
+            .await?;
         manifest.completed_chunks.insert(cid);
         manifest
             .chunk_hashes

@@ -291,7 +291,9 @@ pub async fn serve_chunk_requests(
 
         match msg {
             Message::ChunkRequest(req) => {
-                if req.transfer_id != file_info.transfer_id || req.chunk_id >= file_info.total_chunks {
+                if req.transfer_id != file_info.transfer_id
+                    || req.chunk_id >= file_info.total_chunks
+                {
                     let _ = out_tx
                         .send(Message::TransferError(TransferError {
                             transfer_id: req.transfer_id,
@@ -302,11 +304,10 @@ pub async fn serve_chunk_requests(
                     continue;
                 }
 
-                let permit = semaphore
-                    .clone()
-                    .acquire_owned()
-                    .await
-                    .map_err(|_| DropshipError::Protocol("worker semaphore closed".to_owned()))?;
+                let permit =
+                    semaphore.clone().acquire_owned().await.map_err(|_| {
+                        DropshipError::Protocol("worker semaphore closed".to_owned())
+                    })?;
                 let path = source_path.clone();
                 let chunk_size = file_info.chunk_size;
                 let file_size = file_info.file_size;

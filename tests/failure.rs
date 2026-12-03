@@ -188,7 +188,10 @@ async fn rejects_tampered_chunk_from_malicious_sender() {
         total_chunks: 1,
         file_hash: sha256_hex(real_data),
     };
-    conn.writer.write_message(&Message::FileInfo(info)).await.unwrap();
+    conn.writer
+        .write_message(&Message::FileInfo(info))
+        .await
+        .unwrap();
     assert!(matches!(
         conn.reader.read_message().await.unwrap(),
         Message::ResumeState(ResumeState { .. })
@@ -307,7 +310,10 @@ async fn multi_peer_survives_one_peer_disconnecting_mid_transfer() {
         .receive(&info.transfer_id, &[healthy_addr, flaky_addr])
         .await
         .unwrap();
-    assert_eq!(tokio::fs::read(&summary.output_path).await.unwrap(), payload);
+    assert_eq!(
+        tokio::fs::read(&summary.output_path).await.unwrap(),
+        payload
+    );
 
     let _ = tx_h.send(true);
     let _ = h_task.await;

@@ -108,7 +108,10 @@ impl ProgressTracker {
             .bytes_transferred
             .saturating_add(chunk_bytes)
             .min(self.total_bytes);
-        self.completed_chunks = self.completed_chunks.saturating_add(1).min(self.total_chunks);
+        self.completed_chunks = self
+            .completed_chunks
+            .saturating_add(1)
+            .min(self.total_chunks);
     }
 
     pub fn set_active_peers(&mut self, active_peers: usize) {

@@ -25,7 +25,10 @@ async fn rejects_unsupported_protocol_version_over_tcp() {
     write_message(
         &mut client,
         &Message::Hello(Hello {
-            protocol_version: ProtocolVersion { major: 99, minor: 0 },
+            protocol_version: ProtocolVersion {
+                major: 99,
+                minor: 0,
+            },
             peer_id: "future-peer".to_owned(),
             peer_name: None,
         }),
@@ -34,7 +37,10 @@ async fn rejects_unsupported_protocol_version_over_tcp() {
     .unwrap();
 
     let err = srv.await.unwrap().err().expect("version 99.0 should fail");
-    assert!(matches!(err, DropshipError::UnsupportedVersion { major: 99, .. }));
+    assert!(matches!(
+        err,
+        DropshipError::UnsupportedVersion { major: 99, .. }
+    ));
 }
 
 #[tokio::test]

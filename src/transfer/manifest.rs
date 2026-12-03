@@ -156,7 +156,10 @@ pub async fn save_manifest(state_dir: &Path, manifest: &TransferManifest) -> Res
     Ok(())
 }
 
-pub async fn load_manifest(state_dir: &Path, transfer_id: &str) -> Result<Option<TransferManifest>> {
+pub async fn load_manifest(
+    state_dir: &Path,
+    transfer_id: &str,
+) -> Result<Option<TransferManifest>> {
     let path = manifest_path(state_dir, transfer_id)?;
     if !tokio::fs::try_exists(&path).await? {
         return Ok(None);
@@ -186,7 +189,7 @@ pub async fn list_manifests(state_dir: &Path) -> Result<Vec<TransferManifest>> {
             }
         }
     }
-    manifests.sort_by(|a, b| b.updated_at_unix.cmp(&a.updated_at_unix));
+    manifests.sort_by_key(|m| std::cmp::Reverse(m.updated_at_unix));
     Ok(manifests)
 }
 

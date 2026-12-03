@@ -64,11 +64,7 @@ pub struct EncryptedWriter {
 impl EncryptedReader {
     pub async fn read_message(&mut self) -> Result<Message> {
         let fut = async {
-            let frame_len = self
-                .reader
-                .read_u32()
-                .await
-                .map_err(DropshipError::Io)? as usize;
+            let frame_len = self.reader.read_u32().await.map_err(DropshipError::Io)? as usize;
             if frame_len == 0 || frame_len > MAX_FRAME_SIZE + 64 {
                 return Err(DropshipError::Protocol(format!(
                     "invalid encrypted frame length: {frame_len}"
@@ -208,9 +204,7 @@ impl PeerConnection {
         let mut stream =
             tokio::time::timeout(retry_policy.connect_timeout, TcpStream::connect(address))
                 .await
-                .map_err(|_| {
-                    DropshipError::Timeout(format!("connect to {address} timed out"))
-                })??;
+                .map_err(|_| DropshipError::Timeout(format!("connect to {address} timed out")))??;
         let _ = stream.set_nodelay(true);
         let remote_addr = stream.peer_addr()?;
 

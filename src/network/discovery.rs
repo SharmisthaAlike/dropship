@@ -44,7 +44,12 @@ impl PeerRegistry {
         Self::default()
     }
 
-    pub fn upsert_beacon(&mut self, beacon: &DiscoveryBeacon, source_ip: IpAddr, now: Instant) -> bool {
+    pub fn upsert_beacon(
+        &mut self,
+        beacon: &DiscoveryBeacon,
+        source_ip: IpAddr,
+        now: Instant,
+    ) -> bool {
         if beacon.magic != BEACON_MAGIC || beacon.peer_id.is_empty() || beacon.tcp_port == 0 {
             return false;
         }
@@ -79,7 +84,11 @@ impl PeerRegistry {
 
     pub fn list(&self) -> Vec<DiscoveredPeer> {
         let mut out: Vec<_> = self.peers.values().cloned().collect();
-        out.sort_by(|a, b| a.peer_name.cmp(&b.peer_name).then(a.peer_id.cmp(&b.peer_id)));
+        out.sort_by(|a, b| {
+            a.peer_name
+                .cmp(&b.peer_name)
+                .then(a.peer_id.cmp(&b.peer_id))
+        });
         out
     }
 
@@ -249,9 +258,16 @@ mod tests {
 
         assert!(reg.upsert_beacon(&b1, IpAddr::V4(Ipv4Addr::new(192, 168, 1, 42)), t0));
         // Duplicate peer updates in place
-        assert!(!reg.upsert_beacon(&b1, IpAddr::V4(Ipv4Addr::new(192, 168, 1, 43)), t0 + Duration::from_secs(2)));
+        assert!(!reg.upsert_beacon(
+            &b1,
+            IpAddr::V4(Ipv4Addr::new(192, 168, 1, 43)),
+            t0 + Duration::from_secs(2)
+        ));
         assert_eq!(reg.list().len(), 1);
-        assert_eq!(reg.resolve("macbook-air").unwrap().address.to_string(), "192.168.1.43:7878");
+        assert_eq!(
+            reg.resolve("macbook-air").unwrap().address.to_string(),
+            "192.168.1.43:7878"
+        );
         assert_eq!(reg.resolve("7e42").unwrap().peer_id, "7e42abcd");
 
         let expired = reg.prune_expired(Duration::from_secs(5), t0 + Duration::from_secs(10));

@@ -151,15 +151,11 @@ pub fn decrypt_chunk(
     let aad = chunk_aad(transfer_id, chunk_id);
 
     cipher
-        .decrypt(
-            nonce,
-            Payload {
-                msg: ct,
-                aad: &aad,
-            },
-        )
+        .decrypt(nonce, Payload { msg: ct, aad: &aad })
         .map_err(|_| {
-            DropshipError::Crypto("chunk authentication failed (tampered or wrong chunk context)".to_owned())
+            DropshipError::Crypto(
+                "chunk authentication failed (tampered or wrong chunk context)".to_owned(),
+            )
         })
 }
 
